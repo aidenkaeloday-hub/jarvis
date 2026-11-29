@@ -39,7 +39,7 @@ p{color:#8aa0b2;font-size:14px;margin:0}
 .vin{display:flex;gap:8px;width:min(640px,100%);margin-top:10px}
 .vin input{margin:0;flex:1}.vin button{width:auto;padding:12px 16px}
 #fab{position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom) + 18px);width:60px;height:60px;border-radius:50%;padding:0;display:none;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#e6f8ff,#38d6f5 40%,#7c6cf6 85%);color:#04131c;box-shadow:0 6px 28px rgba(56,214,245,.55);z-index:15;cursor:pointer}
-#fab.on{display:flex}#fab:active{transform:scale(.94)}
+#fab.on{display:flex}@media(max-width:900px){#fab{width:64px;height:64px;bottom:calc(env(safe-area-inset-bottom) + 22px)}}#fab:active{transform:scale(.94)}
 </style></head><body>
 <iframe id="app" title="Jarvis" allow="clipboard-write"></iframe>
 <div id="lock"><form id="f"><div class="mark">J</div><b>Jarvis</b><p>Enter your passcode once. It stays saved on this device.</p><input id="k" type="password" autocomplete="current-password" placeholder="Passcode" required><button>Unlock</button></form></div>
@@ -64,9 +64,16 @@ function state(s,t){var o=$v('orb');o.className='orb'+(s?' '+s:'');$v('vst').tex
 function addMsg(r,t){var d=document.createElement('div');d.className='vm '+r;d.textContent=t;$v('vlog').appendChild(d);$v('vlog').scrollTop=1e6;}
 var AC=null,src=null;
 function unlockAudio(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();var b=AC.createBuffer(1,1,22050),s=AC.createBufferSource();s.buffer=b;s.connect(AC.destination);s.start(0);}catch(e){}if(window.speechSynthesis){try{var u=new SpeechSynthesisUtterance('');speechSynthesis.speak(u);speechSynthesis.cancel();}catch(e){}}}
-function stopAudio(){try{src&&src.stop();}catch(e){}src=null;if(window.speechSynthesis)speechSynthesis.cancel();}
+function stopAudio(){SPK++;try{src&&(src.onended=null,src.stop());}catch(e){}src=null;if(window.speechSynthesis)speechSynthesis.cancel();}
 function playPCM(b64,rate,done){var bin=atob(b64),n=bin.length>>1,buf=AC.createBuffer(1,n,rate),ch=buf.getChannelData(0);for(var i=0;i<n;i++){var v=(bin.charCodeAt(2*i+1)<<8)|bin.charCodeAt(2*i);if(v>=32768)v-=65536;ch[i]=v/32768;}src=AC.createBufferSource();src.buffer=buf;src.connect(AC.destination);src.onended=function(){src=null;done&&done();};state('speak','Jarvis is talking… tap the orb to interrupt');src.start();}
-function speak(t,done){stopAudio();state('think','Jarvis is speaking…');fetch(EXEC,{method:'POST',body:JSON.stringify({k:key(),fn:'apiSpeak',args:[t]})}).then(function(r){return r.json();}).then(function(j){if(j.ok&&j.data&&j.data.data&&AC){try{playPCM(j.data.data,j.data.rate||24000,done);return;}catch(e){}}browserSpeak(t,done);}).catch(function(){browserSpeak(t,done);});}
+var SPK=0;
+function ttsFetch(t){return fetch(EXEC,{method:'POST',body:JSON.stringify({k:key(),fn:'apiSpeak',args:[t]})}).then(function(r){return r.json();}).then(function(j){return j.ok&&j.data&&j.data.data?j.data:null;}).catch(function(){return null;});}
+function chunks(t){var s=String(t).replace(/\s+/g,' ').trim().match(/[^.!?]+[.!?]+["')]*|[^.!?]+$/g)||[t];s=s.map(function(x){return x.trim();}).filter(Boolean);var out=[s[0]];for(var i=1;i<s.length;i+=2)out.push(s.slice(i,i+2).join(' '));return out;}
+function speak(t,done){stopAudio();var my=++SPK;if(!AC){browserSpeak(t,done);return;}
+ var parts=chunks(t),jobs=parts.map(ttsFetch),i=0;state('think','Jarvis is speaking…');
+ function next(){if(my!==SPK)return;if(i>=jobs.length){done&&done();return;}
+  var idx=i++;jobs[idx].then(function(a){if(my!==SPK)return;if(!a){if(idx===0){browserSpeak(t,done);SPK++;return;}browserSpeak(parts.slice(idx).join(' '),done);SPK++;return;}try{playPCM(a.data,a.rate||24000,next);}catch(e){next();}});}
+ next();}
 function browserSpeak(t,done){if(!window.speechSynthesis){done&&done();return;}speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);if(voice)u.voice=voice;u.rate=1.02;u.pitch=0.95;u.onend=function(){done&&done();};u.onerror=function(){done&&done();};state('speak','Jarvis is talking… tap the orb to interrupt');speechSynthesis.speak(u);}
 function ask(q){if(!q||busy)return;busy=true;addMsg('u',q);hist.push({role:'user',content:q});state('think','Thinking…');
  fetch(EXEC,{method:'POST',body:JSON.stringify({k:key(),fn:'apiVoice',args:[hist]})}).then(function(r){return r.json();}).then(function(j){busy=false;
