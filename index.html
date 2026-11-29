@@ -45,7 +45,7 @@ p{color:#8aa0b2;font-size:14px;margin:0}
 <iframe id="app" title="Jarvis" allow="clipboard-write"></iframe>
 <div id="lock"><form id="f"><div class="mark">J</div><b>Jarvis</b><p>Enter your passcode once. It stays saved on this device.</p><input id="k" type="password" autocomplete="current-password" placeholder="Passcode" required><button>Unlock</button></form></div>
 <button id="fab" aria-label="Talk to Jarvis" title="Talk to Jarvis (Cmd+J)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg></button>
-<div id="vo"><div class="vtop"><select id="vsel" title="Choose Jarvis voice"><option value="Charon">Voice: Charon (deep, steady)</option><option value="Iapetus">Voice: Iapetus (clear, crisp)</option><option value="Algenib">Voice: Algenib (gravelly)</option><option value="Rasalgethi">Voice: Rasalgethi (informative)</option><option value="Sadaltager">Voice: Sadaltager (knowledgeable)</option><option value="Schedar">Voice: Schedar (even, calm)</option><option value="Enceladus">Voice: Enceladus (breathy, soft)</option><option value="Orus">Voice: Orus (firm)</option></select><button class="vx" id="vend">End</button></div>
+<div id="vo"><div class="vtop"><span>Jarvis voice</span><button class="vx" id="vend">End</button></div>
 <div class="orb" id="orb" title="Tap to talk"></div><div id="vst">Tap the orb and talk</div>
 <div id="vlog"></div>
 <form class="vin" id="vf"><input id="vt" placeholder="Or type here" autocomplete="off"><button>Send</button></form></div>
@@ -59,7 +59,8 @@ if(key())open(key());else document.getElementById('lock').style.display='flex';
 document.getElementById('f').onsubmit=function(e){e.preventDefault();var k=document.getElementById('k').value.trim();try{localStorage.setItem('jk',k);}catch(x){}open(k);};
 var SR=window.SpeechRecognition||window.webkitSpeechRecognition,rec=null,hist=[],live=false,busy=false,voice=null;
 function $v(i){return document.getElementById(i);}
-function pickVoice(){var vs=speechSynthesis.getVoices(),pref=['Daniel','Arthur','Oliver','Google UK English Male','Microsoft Ryan','Alex'];for(var i=0;i<pref.length;i++){for(var j=0;j<vs.length;j++){if(vs[j].name.indexOf(pref[i])===0)return vs[j];}}for(var k=0;k<vs.length;k++){if(/en-GB/.test(vs[k].lang))return vs[k];}return vs.find?vs.find(function(v){return /^en/.test(v.lang);}):null;}
+function pickVoice(){var vs=speechSynthesis.getVoices();if(!vs.length)return null;function sc(v){var n=v.name,s=0;if(/en-GB/i.test(v.lang))s+=50;else if(/^en/i.test(v.lang))s+=10;else return -1;if(/premium/i.test(n))s+=40;if(/enhanced/i.test(n))s+=30;if(/Arthur|Daniel|Oliver|Jamie|Malcolm|George|Ryan|Google UK English Male/i.test(n))s+=25;if(/female|Kate|Serena|Martha|Stephanie|Fiona|Moira|Samantha|Karen/i.test(n))s-=40;if(/Novelty|Bells|Bad|Boing|Bubbles|Cellos|Whisper|Zarvox|Trinoids|Albert|Jester|Organ|Superstar|Wobble|Grandpa|Grandma|Rocko|Eddy|Flo|Reed|Sandy|Shelley/i.test(n))s-=100;return s;}
+ var best=null,bs=-1;vs.forEach(function(v){var s=sc(v);if(s>bs){bs=s;best=v;}});return best;}
 if(window.speechSynthesis){speechSynthesis.onvoiceschanged=function(){voice=pickVoice();};voice=pickVoice();}
 function state(s,t){var o=$v('orb');o.className='orb'+(s?' '+s:'');$v('vst').textContent=t;}
 function addMsg(r,t){var d=document.createElement('div');d.className='vm '+r;d.textContent=t;$v('vlog').appendChild(d);$v('vlog').scrollTop=1e6;}
@@ -68,14 +69,16 @@ function unlockAudio(){try{AC=AC||new(window.AudioContext||window.webkitAudioCon
 function stopAudio(){SPK++;try{src&&(src.onended=null,src.stop());}catch(e){}src=null;if(window.speechSynthesis)speechSynthesis.cancel();}
 function playPCM(b64,rate,done){var bin=atob(b64),n=bin.length>>1,buf=AC.createBuffer(1,n,rate),ch=buf.getChannelData(0);for(var i=0;i<n;i++){var v=(bin.charCodeAt(2*i+1)<<8)|bin.charCodeAt(2*i);if(v>=32768)v-=65536;ch[i]=v/32768;}src=AC.createBufferSource();src.buffer=buf;src.connect(AC.destination);src.onended=function(){src=null;done&&done();};state('speak','Jarvis is talking… tap the orb to interrupt');src.start();}
 var SPK=0;
-function ttsFetch(t){return fetch(EXEC,{method:'POST',body:JSON.stringify({k:key(),fn:'apiSpeak',args:[t]})}).then(function(r){return r.json();}).then(function(j){return j.ok&&j.data&&j.data.data?j.data:null;}).catch(function(){return null;});}
-function chunks(t){var s=String(t).replace(/\s+/g,' ').trim().match(/[^.!?]+[.!?]+["')]*|[^.!?]+$/g)||[t];s=s.map(function(x){return x.trim();}).filter(Boolean);var out=[s[0]];for(var i=1;i<s.length;i+=2)out.push(s.slice(i,i+2).join(' '));return out;}
-function speak(t,done){stopAudio();var my=++SPK;if(!AC){browserSpeak(t,done);return;}
- var parts=chunks(t),jobs=parts.map(ttsFetch),i=0;state('think','Jarvis is speaking…');
- function next(){if(my!==SPK)return;if(i>=jobs.length){done&&done();return;}
-  var idx=i++;jobs[idx].then(function(a){if(my!==SPK)return;if(!a){if(idx===0){browserSpeak(t,done);SPK++;return;}browserSpeak(parts.slice(idx).join(' '),done);SPK++;return;}try{playPCM(a.data,a.rate||24000,next);}catch(e){next();}});}
- next();}
-function browserSpeak(t,done){if(!window.speechSynthesis){done&&done();return;}speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);if(voice)u.voice=voice;u.rate=1.02;u.pitch=0.95;u.onend=function(){done&&done();};u.onerror=function(){done&&done();};state('speak','Jarvis is talking… tap the orb to interrupt');speechSynthesis.speak(u);}
+function ttsFetch(t){return fetch(EXEC,{method:'POST',body:JSON.stringify({k:key(),fn:'apiSpeak',args:[t]})}).then(function(r){return r.json();}).then(function(j){return j.ok?j.data:null;}).catch(function(){return null;});}
+function pcmBuffer(b64,rate){var bin=atob(b64),n=bin.length>>1,buf=AC.createBuffer(1,n,rate),ch=buf.getChannelData(0),clip=0,f=Math.min(n,Math.round(rate*0.012));for(var i=0;i<n;i++){var v=(bin.charCodeAt(2*i+1)<<8)|bin.charCodeAt(2*i);if(v>=32768)v-=65536;if(v>32300||v<-32300)clip++;ch[i]=v/32768;}
+ for(var j=0;j<f;j++){var g=j/f;ch[j]*=g;ch[n-1-j]*=g;}return clip/n>0.004?null:buf;}
+function speak(t,done){stopAudio();var my=++SPK;state('think','Jarvis is speaking…');
+ if(!AC){browserSpeak(t,done);return;}
+ ttsFetch(t).then(function(a){if(my!==SPK)return;
+  if(a&&a.data){var buf=null;try{buf=pcmBuffer(a.data,a.rate||24000);}catch(e){}if(buf){src=AC.createBufferSource();src.buffer=buf;src.connect(AC.destination);src.onended=function(){src=null;if(my===SPK)done&&done();};state('speak','Jarvis is talking… tap the orb to interrupt');src.start();return;}}
+  if(a&&a.blocked&&!window.__vnote){window.__vnote=1;addMsg('a','Note: my premium voice has hit today\'s free limit, so I\'m using your device voice until it resets.');}
+  browserSpeak(t,done);});}
+function browserSpeak(t,done){if(!window.speechSynthesis){done&&done();return;}speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);if(voice)u.voice=voice;u.rate=0.98;u.pitch=0.9;u.onend=function(){done&&done();};u.onerror=function(){done&&done();};state('speak','Jarvis is talking… tap the orb to interrupt');speechSynthesis.speak(u);}
 function ask(q){if(!q||busy)return;busy=true;addMsg('u',q);hist.push({role:'user',content:q});state('think','Thinking…');
  fetch(EXEC,{method:'POST',body:JSON.stringify({k:key(),fn:'apiVoice',args:[hist]})}).then(function(r){return r.json();}).then(function(j){busy=false;
   if(!j.ok){var m=/Locked/.test(j.error)?'Your passcode expired. Unlock Jarvis again.':'I hit an error. Try that again.';addMsg('a',m);speak(m,idle);return;}
@@ -96,9 +99,6 @@ $v('vend').onclick=function(){live=false;try{rec&&rec.abort();}catch(x){}stopAud
 $v('vf').onsubmit=function(e){e.preventDefault();unlockAudio();var q=$v('vt').value.trim();$v('vt').value='';live=false;stopAudio();ask(q);};
 function talkNow(){unlockAudio();openVoice();live=true;listen();}
 $v('fab').onclick=talkNow;
-try{var sv=localStorage.getItem('jvoice');if(sv)$v('vsel').value=sv;}catch(x){}
-$v('vsel').onchange=function(){var n=$v('vsel').value;unlockAudio();try{localStorage.setItem('jvoice',n);}catch(x){}live=false;try{rec&&rec.abort();}catch(x){}
- fetch(EXEC,{method:'POST',body:JSON.stringify({k:key(),fn:'apiSettings',args:[{VOICE_NAME:n}]})}).then(function(){speak('Good evening, sir. This is how I will sound from now on. Shall we get to work?',idle);}).catch(function(){state('','Could not save the voice. Try again.');});};
 document.addEventListener('keydown',function(e){if((e.metaKey||e.ctrlKey)&&(e.key==='j'||e.key==='J')){e.preventDefault();talkNow();}if(e.key==='Escape'&&$v('vo').classList.contains('on'))$v('vend').click();});
 window.addEventListener('message',function(e){if(e.data==='jarvis-voice'){openVoice();return;}if(e.data==='jarvis-voice-key'){talkNow();return;}
 if(e.data==='jarvis-locked'){try{localStorage.removeItem('jk');}catch(x){}document.getElementById('app').removeAttribute('src');document.getElementById('fab').classList.remove('on');document.getElementById('lock').style.display='flex';}});
