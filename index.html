@@ -55,7 +55,7 @@ function key(){try{return localStorage.getItem('jk')||'';}catch(e){return '';}}
 function open(k){document.getElementById('lock').style.display='none';document.getElementById('fab').classList.add('on');document.getElementById('app').src=EXEC+'?k='+encodeURIComponent(k);}
 var h=location.hash.match(/k=([^&]+)/);
 if(h){try{localStorage.setItem('jk',decodeURIComponent(h[1]));}catch(e){}history.replaceState(null,'',location.pathname);}
-if(key())open(key());else document.getElementById('lock').style.display='flex';
+if(key())open(key());else document.getElementById('lock').style.display='flex';setTimeout(function(){try{livePrefetch();}catch(e){}},2500);
 document.getElementById('f').onsubmit=function(e){e.preventDefault();var k=document.getElementById('k').value.trim();try{localStorage.setItem('jk',k);}catch(x){}open(k);};
 var SR=window.SpeechRecognition||window.webkitSpeechRecognition,rec=null,hist=[],live=false,busy=false,voice=null;
 function $v(i){return document.getElementById(i);}
@@ -110,17 +110,60 @@ function listenRec(){if(!navigator.mediaDevices||!window.MediaRecorder){state(''
    fr.readAsDataURL(blob);};
   MR.start(250);state('listen','Listening… tap the orb when you’re done');
   recTimer=setInterval(function(){var el=Date.now()-start;if(an){an.getByteTimeDomainData(data);var m=0;for(var i=0;i<data.length;i++){var d=Math.abs(data[i]-128);if(d>m)m=d;}if(m>14){heard=true;quiet=0;}else if(heard){quiet+=100;}}else if(el>1500){heard=true;}
-   if((heard&&quiet>1500)||el>30000)stopRec();},100);
+   if((heard&&quiet>2800)||el>60000)stopRec();},100);
  }).catch(function(){live=false;state('','Microphone blocked. On iPhone: Settings → Safari → Microphone → Allow, then reopen Jarvis. Or type below.');});}
+/* ===== LIVE VOICE: real-time, ~2s replies, waits for you to finish ===== */
+var LV={ws:null,on:false,ready:false,pre:null,preT:0,mic:null,proc:null,srcN:null,queue:[],next:0,playing:[],uText:'',aText:'',uEl:null,aEl:null};
+var LIVE_URL='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=';
+function liveFetch(){return fetch(EXEC,{method:'POST',body:JSON.stringify({k:key(),fn:'apiLiveStart',args:[]})}).then(function(r){return r.json();}).then(function(j){return j.ok&&j.data&&j.data.token?j.data:null;}).catch(function(){return null;});}
+function livePrefetch(){if(!key())return;LV.preT=Date.now();LV.pre=liveFetch();}
+function liveSession(){var p=(LV.pre&&Date.now()-LV.preT<90000)?LV.pre:liveFetch();LV.pre=null;return p;}
+function b64FromI16(i16){var u8=new Uint8Array(i16.buffer),s='',CH=0x8000;for(var i=0;i<u8.length;i+=CH)s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));return btoa(s);}
+function down16(f32,rate){var ratio=rate/16000,n=Math.floor(f32.length/ratio),out=new Int16Array(n);for(var i=0;i<n;i++){var st=Math.floor(i*ratio),en=Math.min(f32.length,Math.floor((i+1)*ratio)),sum=0,c=0;for(var j=st;j<en;j++){sum+=f32[j];c++;}var v=c?sum/c:0;v=Math.max(-1,Math.min(1,v));out[i]=v<0?v*32768:v*32767;}return out;}
+function liveSend(o){if(LV.ws&&LV.ws.readyState===1)LV.ws.send(JSON.stringify(o));}
+function liveStopPlayback(){LV.playing.forEach(function(s){try{s.onended=null;s.stop();}catch(e){}});LV.playing=[];LV.next=0;}
+function livePlay(b64){var bin=atob(b64),n=bin.length>>1,buf=AC.createBuffer(1,n,24000),ch=buf.getChannelData(0);for(var i=0;i<n;i++){var v=(bin.charCodeAt(2*i+1)<<8)|bin.charCodeAt(2*i);if(v>=32768)v-=65536;ch[i]=v/32768;}
+ var s=AC.createBufferSource();s.buffer=buf;s.connect(AC.destination);var t=Math.max(AC.currentTime+0.03,LV.next);s.start(t);LV.next=t+buf.duration;LV.playing.push(s);
+ s.onended=function(){LV.playing=LV.playing.filter(function(x){return x!==s;});if(!LV.playing.length&&LV.on)state('listen','Listening… just talk');};state('speak','Jarvis is talking… just talk to interrupt');}
+function liveBubble(role,txt){if(role==='u'){if(!LV.uEl){LV.uEl=document.createElement('div');LV.uEl.className='vm u';$v('vlog').appendChild(LV.uEl);}LV.uText+=txt;LV.uEl.textContent=LV.uText;}else{if(!LV.aEl){LV.aEl=document.createElement('div');LV.aEl.className='vm a';$v('vlog').appendChild(LV.aEl);}LV.aText+=txt;LV.aEl.textContent=LV.aText;}$v('vlog').scrollTop=1e6;}
+function liveTurnEnd(){if(LV.uText.trim())hist.push({role:'user',content:LV.uText.trim()});if(LV.aText.trim())hist.push({role:'assistant',content:LV.aText.trim()});LV.uText='';LV.aText='';LV.uEl=null;LV.aEl=null;}
+function liveTool(fc){state('think','Working on it…');var calls=fc.functionCalls||[];Promise.all(calls.map(function(c){var req=(c.args&&c.args.request)||'';
+  return fetch(EXEC,{method:'POST',body:JSON.stringify({k:key(),fn:'apiVoice',args:[hist.concat([{role:'user',content:req}])]})}).then(function(r){return r.json();}).then(function(j){var t=j.ok&&j.data?(j.data.text||'Done.'):'That did not go through.';if(j.ok&&j.data&&j.data.added&&j.data.added.length){try{var f=$v('app');f.src=f.src;}catch(x){}}return {id:c.id,name:c.name,response:{result:t}};}).catch(function(){return {id:c.id,name:c.name,response:{result:'Connection problem, could not complete that.'}};});
+ })).then(function(rs){liveSend({toolResponse:{functionResponses:rs}});});}
+function liveMic(){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}}).then(function(stream){LV.mic=stream;LV.srcN=AC.createMediaStreamSource(stream);
+ var proc=AC.createScriptProcessor(4096,1,1);LV.proc=proc;var mute=AC.createGain();mute.gain.value=0;
+ proc.onaudioprocess=function(e){if(!LV.on)return;var pcm=down16(e.inputBuffer.getChannelData(0),AC.sampleRate);var msg={realtimeInput:{audio:{mimeType:'audio/pcm;rate=16000',data:b64FromI16(pcm)}}};if(LV.ready)liveSend(msg);else LV.queue.push(msg);};
+ LV.srcN.connect(proc);proc.connect(mute);mute.connect(AC.destination);});}
+function liveStart(){if(LV.on)return Promise.resolve(true);LV.on=true;LV.ready=false;LV.queue=[];state('think','Connecting…');
+ var micP=liveMic().catch(function(){return 'nomic';});
+ return liveSession().then(function(d){if(!d||!LV.on){return micP.then(function(){liveStop();return false;});}
+  return new Promise(function(res){var ws=new WebSocket(LIVE_URL+encodeURIComponent(d.token));LV.ws=ws;var done=false;
+   ws.onopen=function(){ws.send(JSON.stringify({setup:{model:d.model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:d.voice}}}},systemInstruction:{parts:[{text:d.system}]},
+     realtimeInputConfig:{automaticActivityDetection:{silenceDurationMs:1100,endOfSpeechSensitivity:'END_SENSITIVITY_LOW',prefixPaddingMs:300}},inputAudioTranscription:{},outputAudioTranscription:{},
+     tools:[{functionDeclarations:[{name:'jarvis_action',description:'Get live business data (inbox, Gmail, Zoho, Instantly campaigns and replies, tasks, Facebook Page) or take an action for Aiden, including confirming or cancelling a pending action with yes or no.',parameters:{type:'OBJECT',properties:{request:{type:'STRING',description:'What Aiden wants, in plain words'}},required:['request']}}]}]}}));};
+   ws.onmessage=function(ev){var p=typeof ev.data==='string'?Promise.resolve(ev.data):ev.data.text();p.then(function(txt){var m;try{m=JSON.parse(txt);}catch(e){return;}
+     if(m.setupComplete){LV.ready=true;LV.queue.forEach(liveSend);LV.queue=[];micP.then(function(r){if(r==='nomic')state('','Microphone blocked. Type below, or allow the mic in Settings.');else state('listen','Listening… just talk');});if(!done){done=true;res(true);}return;}
+     var sc=m.serverContent;if(sc){if(sc.interrupted){liveStopPlayback();state('listen','Listening…');}
+      if(sc.inputTranscription&&sc.inputTranscription.text)liveBubble('u',sc.inputTranscription.text);
+      if(sc.modelTurn&&sc.modelTurn.parts)sc.modelTurn.parts.forEach(function(pt){if(pt.inlineData&&pt.inlineData.data)livePlay(pt.inlineData.data);});
+      if(sc.outputTranscription&&sc.outputTranscription.text)liveBubble('a',sc.outputTranscription.text);
+      if(sc.turnComplete)liveTurnEnd();}
+     if(m.toolCall)liveTool(m.toolCall);
+     if(m.goAway){liveStop();setTimeout(function(){if($v('vo').classList.contains('on'))liveStart();},300);}});};
+   ws.onclose=function(){var was=LV.on;liveStop();if(!done){done=true;res(false);}else if(was)state('','Voice session ended. Tap the orb to start again.');};
+   ws.onerror=function(){};});});}
+function liveStop(){LV.on=false;LV.ready=false;try{LV.ws&&LV.ws.readyState<2&&LV.ws.close();}catch(e){}LV.ws=null;liveStopPlayback();try{LV.proc&&(LV.proc.onaudioprocess=null,LV.proc.disconnect());LV.srcN&&LV.srcN.disconnect();}catch(e){}LV.proc=null;LV.srcN=null;try{LV.mic&&LV.mic.getTracks().forEach(function(t){t.stop();});}catch(e){}LV.mic=null;if(LV.uText||LV.aText)liveTurnEnd();}
+function voiceGo(){unlockAudio();if(!AC){live=true;listen();return;}liveStart().then(function(ok){if(!ok&&$v('vo').classList.contains('on')){addMsg('a','Live voice is unavailable right now, using standard voice.');live=true;listen();}});}
 function openVoice(){$v('vo').classList.add('on');$v('fab').classList.remove('on');if(!hist.length){addMsg('a','Hey Aiden. What are we working on? You can ask me to break down a task, plan your day, or work through a problem.');}}
-$v('orb').onclick=function(){unlockAudio();if(MR&&MR.state==='recording'){stopRec();return;}stopAudio();live=true;if(rec){try{rec.abort();}catch(x){}}listen();};
-$v('vend').onclick=function(){live=false;try{rec&&rec.abort();}catch(x){}try{if(MR&&MR.state!=='inactive'){MR.onstop=function(){};MR.stop();}MS&&MS.getTracks().forEach(function(t){t.stop();});}catch(x){}clearInterval(recTimer);stopAudio();$v('vo').classList.remove('on');idle();if(key())$v('fab').classList.add('on');};
-$v('vf').onsubmit=function(e){e.preventDefault();unlockAudio();var q=$v('vt').value.trim();$v('vt').value='';live=false;stopAudio();ask(q);};
-function talkNow(){unlockAudio();openVoice();live=true;listen();}
+$v('orb').onclick=function(){unlockAudio();if(LV.on){if(LV.playing.length){liveStopPlayback();state('listen','Listening… just talk');}return;}if(MR&&MR.state==='recording'){stopRec();return;}stopAudio();voiceGo();};
+$v('vend').onclick=function(){liveStop();live=false;try{rec&&rec.abort();}catch(x){}try{if(MR&&MR.state!=='inactive'){MR.onstop=function(){};MR.stop();}MS&&MS.getTracks().forEach(function(t){t.stop();});}catch(x){}clearInterval(recTimer);stopAudio();$v('vo').classList.remove('on');idle();if(key())$v('fab').classList.add('on');};
+$v('vf').onsubmit=function(e){e.preventDefault();unlockAudio();var q=$v('vt').value.trim();$v('vt').value='';if(LV.on&&LV.ready&&q){liveBubble('u',q);liveSend({realtimeInput:{text:q}});return;}live=false;stopAudio();ask(q);};
+function talkNow(){unlockAudio();openVoice();voiceGo();}
 $v('fab').onclick=talkNow;
 document.addEventListener('keydown',function(e){if((e.metaKey||e.ctrlKey)&&(e.key==='j'||e.key==='J')){e.preventDefault();talkNow();}if(e.key==='Escape'&&$v('vo').classList.contains('on'))$v('vend').click();});
 window.addEventListener('message',function(e){var d=e.data;if(d&&d.t==='jarvis-open'){if(/iPhone|iPad/i.test(navigator.userAgent)&&d.app){location.href='itms-apps://apps.apple.com/app/id'+d.app;}else{window.open(d.url,'_blank');}return;}if(e.data==='jarvis-voice'){openVoice();return;}if(e.data==='jarvis-voice-key'){talkNow();return;}
 if(e.data==='jarvis-locked'){try{localStorage.removeItem('jk');}catch(x){}document.getElementById('app').removeAttribute('src');document.getElementById('fab').classList.remove('on');document.getElementById('lock').style.display='flex';}});
 if(/voice/.test(location.hash)&&key()){setTimeout(openVoice,300);}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&key()&&!LV.on)livePrefetch();});
 </script>
 </body></html>
