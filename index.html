@@ -38,9 +38,12 @@ p{color:#8aa0b2;font-size:14px;margin:0}
 .vm.u{align-self:flex-end;background:rgba(94,224,138,.16)}.vm.a{background:rgba(255,255,255,.07)}
 .vin{display:flex;gap:8px;width:min(640px,100%);margin-top:10px}
 .vin input{margin:0;flex:1}.vin button{width:auto;padding:12px 16px}
+#fab{position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom) + 18px);width:60px;height:60px;border-radius:50%;padding:0;display:none;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#e6f8ff,#38d6f5 40%,#7c6cf6 85%);color:#04131c;box-shadow:0 6px 28px rgba(56,214,245,.55);z-index:15;cursor:pointer}
+#fab.on{display:flex}#fab:active{transform:scale(.94)}
 </style></head><body>
 <iframe id="app" title="Jarvis" allow="clipboard-write"></iframe>
 <div id="lock"><form id="f"><div class="mark">J</div><b>Jarvis</b><p>Enter your passcode once. It stays saved on this device.</p><input id="k" type="password" autocomplete="current-password" placeholder="Passcode" required><button>Unlock</button></form></div>
+<button id="fab" aria-label="Talk to Jarvis" title="Talk to Jarvis (Cmd+J)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg></button>
 <div id="vo"><div class="vtop"><span>Jarvis voice</span><button class="vx" id="vend">End</button></div>
 <div class="orb" id="orb" title="Tap to talk"></div><div id="vst">Tap the orb and talk</div>
 <div id="vlog"></div>
@@ -48,7 +51,7 @@ p{color:#8aa0b2;font-size:14px;margin:0}
 <script>
 var EXEC='https://script.google.com/macros/s/AKfycbxaIdZWa-F7pwyc8rnMlkX9Vy-ae8nj2S1gIIXWeIwC_KUPoKJA5Vx9UUKeeWe2MFy3/exec';
 function key(){try{return localStorage.getItem('jk')||'';}catch(e){return '';}}
-function open(k){document.getElementById('lock').style.display='none';document.getElementById('app').src=EXEC+'?k='+encodeURIComponent(k);}
+function open(k){document.getElementById('lock').style.display='none';document.getElementById('fab').classList.add('on');document.getElementById('app').src=EXEC+'?k='+encodeURIComponent(k);}
 var h=location.hash.match(/k=([^&]+)/);
 if(h){try{localStorage.setItem('jk',decodeURIComponent(h[1]));}catch(e){}history.replaceState(null,'',location.pathname);}
 if(key())open(key());else document.getElementById('lock').style.display='flex';
@@ -59,7 +62,12 @@ function pickVoice(){var vs=speechSynthesis.getVoices(),pref=['Daniel','Arthur',
 if(window.speechSynthesis){speechSynthesis.onvoiceschanged=function(){voice=pickVoice();};voice=pickVoice();}
 function state(s,t){var o=$v('orb');o.className='orb'+(s?' '+s:'');$v('vst').textContent=t;}
 function addMsg(r,t){var d=document.createElement('div');d.className='vm '+r;d.textContent=t;$v('vlog').appendChild(d);$v('vlog').scrollTop=1e6;}
-function speak(t,done){if(!window.speechSynthesis){done&&done();return;}speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);if(voice)u.voice=voice;u.rate=1.02;u.pitch=0.95;u.onend=function(){done&&done();};u.onerror=function(){done&&done();};state('speak','Jarvis is talking… tap the orb to interrupt');speechSynthesis.speak(u);}
+var AC=null,src=null;
+function unlockAudio(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();var b=AC.createBuffer(1,1,22050),s=AC.createBufferSource();s.buffer=b;s.connect(AC.destination);s.start(0);}catch(e){}if(window.speechSynthesis){try{var u=new SpeechSynthesisUtterance('');speechSynthesis.speak(u);speechSynthesis.cancel();}catch(e){}}}
+function stopAudio(){try{src&&src.stop();}catch(e){}src=null;if(window.speechSynthesis)speechSynthesis.cancel();}
+function playPCM(b64,rate,done){var bin=atob(b64),n=bin.length>>1,buf=AC.createBuffer(1,n,rate),ch=buf.getChannelData(0);for(var i=0;i<n;i++){var v=(bin.charCodeAt(2*i+1)<<8)|bin.charCodeAt(2*i);if(v>=32768)v-=65536;ch[i]=v/32768;}src=AC.createBufferSource();src.buffer=buf;src.connect(AC.destination);src.onended=function(){src=null;done&&done();};state('speak','Jarvis is talking… tap the orb to interrupt');src.start();}
+function speak(t,done){stopAudio();state('think','Jarvis is speaking…');fetch(EXEC,{method:'POST',body:JSON.stringify({k:key(),fn:'apiSpeak',args:[t]})}).then(function(r){return r.json();}).then(function(j){if(j.ok&&j.data&&j.data.data&&AC){try{playPCM(j.data.data,j.data.rate||24000,done);return;}catch(e){}}browserSpeak(t,done);}).catch(function(){browserSpeak(t,done);});}
+function browserSpeak(t,done){if(!window.speechSynthesis){done&&done();return;}speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);if(voice)u.voice=voice;u.rate=1.02;u.pitch=0.95;u.onend=function(){done&&done();};u.onerror=function(){done&&done();};state('speak','Jarvis is talking… tap the orb to interrupt');speechSynthesis.speak(u);}
 function ask(q){if(!q||busy)return;busy=true;addMsg('u',q);hist.push({role:'user',content:q});state('think','Thinking…');
  fetch(EXEC,{method:'POST',body:JSON.stringify({k:key(),fn:'apiVoice',args:[hist]})}).then(function(r){return r.json();}).then(function(j){busy=false;
   if(!j.ok){var m=/Locked/.test(j.error)?'Your passcode expired. Unlock Jarvis again.':'I hit an error. Try that again.';addMsg('a',m);speak(m,idle);return;}
@@ -74,11 +82,15 @@ function listen(){if(!SR){state('','Voice input is not supported here. Type belo
  rec.onerror=function(e){if(e.error==='not-allowed'||e.error==='service-not-allowed'){live=false;state('','Microphone blocked. Allow mic access for this app in Settings, or type below.');}};
  rec.onend=function(){if(fin.trim())ask(fin.trim());else if(!busy&&live)state('','Didn’t catch that. Tap the orb to try again.');};
  state('listen','Listening…');try{rec.start();}catch(x){state('','Tap the orb to talk');}}
-function openVoice(){$v('vo').classList.add('on');if(!hist.length){addMsg('a','Hey Aiden. What are we working on? You can ask me to break down a task, plan your day, or work through a problem.');}}
-$v('orb').onclick=function(){if(window.speechSynthesis){var u=new SpeechSynthesisUtterance('');speechSynthesis.speak(u);speechSynthesis.cancel();}live=true;if(rec){try{rec.abort();}catch(x){}}listen();};
-$v('vend').onclick=function(){live=false;try{rec&&rec.abort();}catch(x){}if(window.speechSynthesis)speechSynthesis.cancel();$v('vo').classList.remove('on');idle();};
-$v('vf').onsubmit=function(e){e.preventDefault();var q=$v('vt').value.trim();$v('vt').value='';live=false;if(window.speechSynthesis){speechSynthesis.cancel();}ask(q);};
-window.addEventListener('message',function(e){if(e.data==='jarvis-voice'){openVoice();return;}
-if(e.data==='jarvis-locked'){try{localStorage.removeItem('jk');}catch(x){}document.getElementById('app').removeAttribute('src');document.getElementById('lock').style.display='flex';}});
+function openVoice(){$v('vo').classList.add('on');$v('fab').classList.remove('on');if(!hist.length){addMsg('a','Hey Aiden. What are we working on? You can ask me to break down a task, plan your day, or work through a problem.');}}
+$v('orb').onclick=function(){unlockAudio();stopAudio();live=true;if(rec){try{rec.abort();}catch(x){}}listen();};
+$v('vend').onclick=function(){live=false;try{rec&&rec.abort();}catch(x){}stopAudio();$v('vo').classList.remove('on');idle();if(key())$v('fab').classList.add('on');};
+$v('vf').onsubmit=function(e){e.preventDefault();unlockAudio();var q=$v('vt').value.trim();$v('vt').value='';live=false;stopAudio();ask(q);};
+function talkNow(){unlockAudio();openVoice();live=true;listen();}
+$v('fab').onclick=talkNow;
+document.addEventListener('keydown',function(e){if((e.metaKey||e.ctrlKey)&&(e.key==='j'||e.key==='J')){e.preventDefault();talkNow();}if(e.key==='Escape'&&$v('vo').classList.contains('on'))$v('vend').click();});
+window.addEventListener('message',function(e){if(e.data==='jarvis-voice'){openVoice();return;}if(e.data==='jarvis-voice-key'){talkNow();return;}
+if(e.data==='jarvis-locked'){try{localStorage.removeItem('jk');}catch(x){}document.getElementById('app').removeAttribute('src');document.getElementById('fab').classList.remove('on');document.getElementById('lock').style.display='flex';}});
+if(/voice/.test(location.hash)&&key()){setTimeout(openVoice,300);}
 </script>
 </body></html>
