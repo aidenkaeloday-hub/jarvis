@@ -87,20 +87,39 @@ function ask(q){if(!q||busy)return;busy=true;addMsg('u',q);hist.push({role:'user
   speak(t,function(){if(live)listen();else idle();});
  }).catch(function(){busy=false;var m='I lost the connection. Check your signal and try again.';addMsg('a',m);speak(m,idle);});}
 function idle(){state('','Tap the orb and talk');}
-function listen(){if(!SR){state('','Voice input is not supported here. Type below, or use the keyboard mic.');$v('vt').focus();return;}
+var MR=null,MS=null,recTimer=null;
+function useRecorder(){return !SR||navigator.standalone===true||/iPhone|iPad/i.test(navigator.userAgent);}
+function stopRec(){try{if(MR&&MR.state!=='inactive')MR.stop();}catch(x){}}
+function listen(){if(useRecorder())return listenRec();
  try{rec&&rec.abort();}catch(x){}rec=new SR();rec.lang='en-US';rec.interimResults=true;rec.continuous=false;var fin='';
  rec.onresult=function(e){var s='';for(var i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)fin+=e.results[i][0].transcript;else s+=e.results[i][0].transcript;}state('listen',(fin+s)||'Listening…');};
- rec.onerror=function(e){if(e.error==='not-allowed'||e.error==='service-not-allowed'){live=false;state('','Microphone blocked. Allow mic access for this app in Settings, or type below.');}};
- rec.onend=function(){if(fin.trim())ask(fin.trim());else if(!busy&&live)state('','Didn’t catch that. Tap the orb to try again.');};
- state('listen','Listening…');try{rec.start();}catch(x){state('','Tap the orb to talk');}}
+ rec.onerror=function(e){if(e.error==='not-allowed'||e.error==='service-not-allowed'||e.error==='audio-capture'){SR=null;listenRec();}};
+ rec.onend=function(){if(fin.trim())ask(fin.trim());else if(!busy&&live&&SR)state('','Didn’t catch that. Tap the orb to try again.');};
+ state('listen','Listening…');try{rec.start();}catch(x){listenRec();}}
+function listenRec(){if(!navigator.mediaDevices||!window.MediaRecorder){state('','Voice input is not supported on this device. Type below.');return;}
+ navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(function(stream){MS=stream;var chunks=[],mime=MediaRecorder.isTypeSupported('audio/mp4')?'audio/mp4':(MediaRecorder.isTypeSupported('audio/webm')?'audio/webm':'');
+  try{MR=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);}catch(x){MR=new MediaRecorder(stream);}
+  var an=null,data=null,heard=false,quiet=0,start=Date.now();
+  try{var srcN=AC.createMediaStreamSource(stream);an=AC.createAnalyser();an.fftSize=1024;srcN.connect(an);data=new Uint8Array(an.fftSize);}catch(x){}
+  MR.ondataavailable=function(ev){if(ev.data&&ev.data.size)chunks.push(ev.data);};
+  MR.onstop=function(){clearInterval(recTimer);stream.getTracks().forEach(function(t){t.stop();});
+   if(!heard){state('','Didn’t hear anything. Tap the orb to try again.');return;}
+   var blob=new Blob(chunks,{type:MR.mimeType||mime||'audio/mp4'});state('think','Got it… transcribing');
+   var fr=new FileReader();fr.onload=function(){var b64=String(fr.result).split(',')[1];
+    fetch(EXEC,{method:'POST',body:JSON.stringify({k:key(),fn:'apiTranscribe',args:[b64,blob.type]})}).then(function(r){return r.json();}).then(function(j){var t=j.ok?String(j.data||'').trim():'';if(t)ask(t);else state('','Didn’t catch that. Tap the orb and try again.');}).catch(function(){state('','Connection problem. Try again.');});};
+   fr.readAsDataURL(blob);};
+  MR.start(250);state('listen','Listening… tap the orb when you’re done');
+  recTimer=setInterval(function(){var el=Date.now()-start;if(an){an.getByteTimeDomainData(data);var m=0;for(var i=0;i<data.length;i++){var d=Math.abs(data[i]-128);if(d>m)m=d;}if(m>14){heard=true;quiet=0;}else if(heard){quiet+=100;}}else if(el>1500){heard=true;}
+   if((heard&&quiet>1500)||el>30000)stopRec();},100);
+ }).catch(function(){live=false;state('','Microphone blocked. On iPhone: Settings → Safari → Microphone → Allow, then reopen Jarvis. Or type below.');});}
 function openVoice(){$v('vo').classList.add('on');$v('fab').classList.remove('on');if(!hist.length){addMsg('a','Hey Aiden. What are we working on? You can ask me to break down a task, plan your day, or work through a problem.');}}
-$v('orb').onclick=function(){unlockAudio();stopAudio();live=true;if(rec){try{rec.abort();}catch(x){}}listen();};
-$v('vend').onclick=function(){live=false;try{rec&&rec.abort();}catch(x){}stopAudio();$v('vo').classList.remove('on');idle();if(key())$v('fab').classList.add('on');};
+$v('orb').onclick=function(){unlockAudio();if(MR&&MR.state==='recording'){stopRec();return;}stopAudio();live=true;if(rec){try{rec.abort();}catch(x){}}listen();};
+$v('vend').onclick=function(){live=false;try{rec&&rec.abort();}catch(x){}try{if(MR&&MR.state!=='inactive'){MR.onstop=function(){};MR.stop();}MS&&MS.getTracks().forEach(function(t){t.stop();});}catch(x){}clearInterval(recTimer);stopAudio();$v('vo').classList.remove('on');idle();if(key())$v('fab').classList.add('on');};
 $v('vf').onsubmit=function(e){e.preventDefault();unlockAudio();var q=$v('vt').value.trim();$v('vt').value='';live=false;stopAudio();ask(q);};
 function talkNow(){unlockAudio();openVoice();live=true;listen();}
 $v('fab').onclick=talkNow;
 document.addEventListener('keydown',function(e){if((e.metaKey||e.ctrlKey)&&(e.key==='j'||e.key==='J')){e.preventDefault();talkNow();}if(e.key==='Escape'&&$v('vo').classList.contains('on'))$v('vend').click();});
-window.addEventListener('message',function(e){if(e.data==='jarvis-voice'){openVoice();return;}if(e.data==='jarvis-voice-key'){talkNow();return;}
+window.addEventListener('message',function(e){var d=e.data;if(d&&d.t==='jarvis-open'){if(/iPhone|iPad/i.test(navigator.userAgent)&&d.app){location.href='itms-apps://apps.apple.com/app/id'+d.app;}else{window.open(d.url,'_blank');}return;}if(e.data==='jarvis-voice'){openVoice();return;}if(e.data==='jarvis-voice-key'){talkNow();return;}
 if(e.data==='jarvis-locked'){try{localStorage.removeItem('jk');}catch(x){}document.getElementById('app').removeAttribute('src');document.getElementById('fab').classList.remove('on');document.getElementById('lock').style.display='flex';}});
 if(/voice/.test(location.hash)&&key()){setTimeout(openVoice,300);}
 </script>
