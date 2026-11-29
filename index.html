@@ -24,6 +24,7 @@ p{color:#8aa0b2;font-size:14px;margin:0}
 #vo{position:fixed;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;background:radial-gradient(60% 45% at 50% 38%,rgba(56,214,245,.18),transparent 70%),#04080dF2;padding:calc(env(safe-area-inset-top) + 18px) 20px calc(env(safe-area-inset-bottom) + 18px);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 #vo.on{display:flex}
 .vtop{width:100%;display:flex;justify-content:space-between;align-items:center;color:#8aa0b2;font-size:14px}
+#vsel{background:rgba(255,255,255,.08);color:#e8f1f8;border:1px solid rgba(140,200,230,.2);border-radius:10px;padding:8px 10px;font:inherit;font-size:14px;max-width:62vw}#vsel option{background:#0b1520}
 .vx{width:auto;background:rgba(255,255,255,.08);color:#e8f1f8;border:1px solid rgba(140,200,230,.2);padding:8px 14px;font-weight:600;font-size:14px}
 .orb{width:150px;height:150px;border-radius:50%;margin:5vh 0 18px;background:radial-gradient(circle at 35% 30%,#e6f8ff,#38d6f5 35%,#7c6cf6 75%,#1b1f4a);box-shadow:0 0 60px rgba(56,214,245,.45);transition:transform .3s;cursor:pointer;flex:none}
 .orb.listen{animation:pulse 1.2s ease-in-out infinite}
@@ -44,7 +45,7 @@ p{color:#8aa0b2;font-size:14px;margin:0}
 <iframe id="app" title="Jarvis" allow="clipboard-write"></iframe>
 <div id="lock"><form id="f"><div class="mark">J</div><b>Jarvis</b><p>Enter your passcode once. It stays saved on this device.</p><input id="k" type="password" autocomplete="current-password" placeholder="Passcode" required><button>Unlock</button></form></div>
 <button id="fab" aria-label="Talk to Jarvis" title="Talk to Jarvis (Cmd+J)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg></button>
-<div id="vo"><div class="vtop"><span>Jarvis voice</span><button class="vx" id="vend">End</button></div>
+<div id="vo"><div class="vtop"><select id="vsel" title="Choose Jarvis voice"><option value="Charon">Voice: Charon (deep, steady)</option><option value="Iapetus">Voice: Iapetus (clear, crisp)</option><option value="Algenib">Voice: Algenib (gravelly)</option><option value="Rasalgethi">Voice: Rasalgethi (informative)</option><option value="Sadaltager">Voice: Sadaltager (knowledgeable)</option><option value="Schedar">Voice: Schedar (even, calm)</option><option value="Enceladus">Voice: Enceladus (breathy, soft)</option><option value="Orus">Voice: Orus (firm)</option></select><button class="vx" id="vend">End</button></div>
 <div class="orb" id="orb" title="Tap to talk"></div><div id="vst">Tap the orb and talk</div>
 <div id="vlog"></div>
 <form class="vin" id="vf"><input id="vt" placeholder="Or type here" autocomplete="off"><button>Send</button></form></div>
@@ -95,6 +96,9 @@ $v('vend').onclick=function(){live=false;try{rec&&rec.abort();}catch(x){}stopAud
 $v('vf').onsubmit=function(e){e.preventDefault();unlockAudio();var q=$v('vt').value.trim();$v('vt').value='';live=false;stopAudio();ask(q);};
 function talkNow(){unlockAudio();openVoice();live=true;listen();}
 $v('fab').onclick=talkNow;
+try{var sv=localStorage.getItem('jvoice');if(sv)$v('vsel').value=sv;}catch(x){}
+$v('vsel').onchange=function(){var n=$v('vsel').value;unlockAudio();try{localStorage.setItem('jvoice',n);}catch(x){}live=false;try{rec&&rec.abort();}catch(x){}
+ fetch(EXEC,{method:'POST',body:JSON.stringify({k:key(),fn:'apiSettings',args:[{VOICE_NAME:n}]})}).then(function(){speak('Good evening, sir. This is how I will sound from now on. Shall we get to work?',idle);}).catch(function(){state('','Could not save the voice. Try again.');});};
 document.addEventListener('keydown',function(e){if((e.metaKey||e.ctrlKey)&&(e.key==='j'||e.key==='J')){e.preventDefault();talkNow();}if(e.key==='Escape'&&$v('vo').classList.contains('on'))$v('vend').click();});
 window.addEventListener('message',function(e){if(e.data==='jarvis-voice'){openVoice();return;}if(e.data==='jarvis-voice-key'){talkNow();return;}
 if(e.data==='jarvis-locked'){try{localStorage.removeItem('jk');}catch(x){}document.getElementById('app').removeAttribute('src');document.getElementById('fab').classList.remove('on');document.getElementById('lock').style.display='flex';}});
