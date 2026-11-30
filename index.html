@@ -8,18 +8,18 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Jarvis">
-<meta name="jv" content="5">
+<meta name="jv" content="6">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400..800&family=Source+Sans+3:wght@400..700&display=swap" rel="stylesheet">
 <meta name="robots" content="noindex,nofollow">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" href="icon-180.png">
+<link rel="apple-touch-icon" href="icon-180.png?v=6">
+<link rel="icon" href="icon-180.png?v=6">
 <link rel="manifest" href="manifest.json">
 <style>
 html,body{margin:0;height:100%;background:#242724;color:#f4f2ea;font-family:"Source Sans 3",Arial,sans-serif;overflow:hidden}
 #app{position:fixed;left:0;right:0;bottom:0;top:env(safe-area-inset-top);border:0;width:100%;height:calc(100% - env(safe-area-inset-top));background:#242724}
 #lock{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:24px}
 #lock form{width:min(340px,100%);text-align:center}
-.mark{width:56px;height:56px;margin:0 auto 14px;border-radius:14px;background:linear-gradient(135deg,#f6e2cc,#e6c097);color:#22262B;display:grid;place-items:center;font-weight:800;font-size:28px}
+.mark{display:block;width:72px;height:72px;margin:0 auto 14px;border-radius:18px}
 input{width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(237,191,146,.2);border-radius:10px;padding:12px;color:#f4f2ea;font:inherit;font-size:16px;margin:14px 0 10px}
 button{width:100%;background:#e6c097;color:#22262B;border:0;border-radius:10px;padding:12px;font:inherit;font-weight:700;font-size:16px}
 p{color:#bfbcad;font-size:14px;margin:0}
@@ -70,7 +70,7 @@ html,body{height:100vh}
 #fab{box-shadow:0 0 0 3px #22262B,0 0 0 5px #e6c097,0 8px 26px rgba(34,38,43,.4),inset 0 -5px 12px rgba(120,80,45,.16)}
 </style></head><body>
 <iframe id="app" title="Jarvis" allow="clipboard-write"></iframe>
-<div id="lock"><form id="f"><div class="mark">J</div><b>Jarvis</b><p>Enter your passcode once. It stays saved on this device.</p><input id="k" type="password" autocomplete="current-password" placeholder="Passcode" required><button>Unlock</button></form></div>
+<div id="lock"><form id="f"><img class="mark" src="icon-180.png?v=6" alt="Jarvis"><b>Jarvis</b><p>Enter your passcode once. It stays saved on this device.</p><input id="k" type="password" autocomplete="current-password" placeholder="Passcode" required><button>Unlock</button></form></div>
 <button id="fab" aria-label="Talk to Jarvis" title="Talk to Jarvis (Cmd+J)"></button>
 <div id="vo"><div class="vtop"><span>Jarvis voice</span><button class="vx" id="vend">End</button></div>
 <div class="orb" id="orb" title="Tap to talk"></div><div id="vst">Tap the orb and talk</div>
