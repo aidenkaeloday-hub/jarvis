@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Jarvis">
-<meta name="jv" content="3">
+<meta name="jv" content="4">
 <meta name="robots" content="noindex,nofollow">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
@@ -141,11 +141,13 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden&&!LV
 function liveSession(){var p=(LV.pre&&Date.now()-LV.preT<90000)?LV.pre:liveFetch();LV.pre=null;return p;}
 function b64FromI16(i16){var u8=new Uint8Array(i16.buffer),s='',CH=0x8000;for(var i=0;i<u8.length;i+=CH)s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));return btoa(s);}
 function down16(f32,rate){var ratio=rate/16000,n=Math.floor(f32.length/ratio),out=new Int16Array(n);for(var i=0;i<n;i++){var st=Math.floor(i*ratio),en=Math.min(f32.length,Math.floor((i+1)*ratio)),sum=0,c=0;for(var j=st;j<en;j++){sum+=f32[j];c++;}var v=c?sum/c:0;v=Math.max(-1,Math.min(1,v));out[i]=v<0?v*32768:v*32767;}return out;}
+/* true while Jarvis is audible (plus a short tail), so his own voice is never sent back to him */
+function liveEcho(){return !!AC&&AC.currentTime<LV.next+(LV.inTurn?2.5:0.6);}
 function liveSend(o){if(LV.ws&&LV.ws.readyState===1)LV.ws.send(JSON.stringify(o));}
 function liveStopPlayback(){LV.playing.forEach(function(s){try{s.onended=null;s.stop();}catch(e){}});LV.playing=[];LV.next=0;}
-function livePlay(b64){var bin=atob(b64),n=bin.length>>1,buf=AC.createBuffer(1,n,24000),ch=buf.getChannelData(0);for(var i=0;i<n;i++){var v=(bin.charCodeAt(2*i+1)<<8)|bin.charCodeAt(2*i);if(v>=32768)v-=65536;ch[i]=v/32768;}
+function livePlay(b64){if(LV.drop)return;LV.inTurn=true;var bin=atob(b64),n=bin.length>>1,buf=AC.createBuffer(1,n,24000),ch=buf.getChannelData(0);for(var i=0;i<n;i++){var v=(bin.charCodeAt(2*i+1)<<8)|bin.charCodeAt(2*i);if(v>=32768)v-=65536;ch[i]=v/32768;}
  var s=AC.createBufferSource();s.buffer=buf;s.connect(AC.destination);var t=Math.max(AC.currentTime+0.03,LV.next);s.start(t);LV.next=t+buf.duration;LV.playing.push(s);
- s.onended=function(){LV.playing=LV.playing.filter(function(x){return x!==s;});if(!LV.playing.length&&LV.on)state('listen','Listening… just talk');};state('speak','Jarvis is talking… just talk to interrupt');}
+ s.onended=function(){LV.playing=LV.playing.filter(function(x){return x!==s;});if(!LV.playing.length&&LV.on)state('listen','Listening… just talk');};state('speak','Jarvis is talking… tap the orb to interrupt');}
 function liveBubble(role,txt){if(role==='u'){if(!LV.uEl){LV.uEl=document.createElement('div');LV.uEl.className='vm u';$v('vlog').appendChild(LV.uEl);}LV.uText+=txt;LV.uEl.textContent=LV.uText;}else{if(!LV.aEl){LV.aEl=document.createElement('div');LV.aEl.className='vm a';$v('vlog').appendChild(LV.aEl);}LV.aText+=txt;LV.aEl.textContent=LV.aText;}$v('vlog').scrollTop=1e6;}
 function liveTurnEnd(){if(LV.uText.trim())hist.push({role:'user',content:LV.uText.trim()});if(LV.aText.trim())hist.push({role:'assistant',content:LV.aText.trim()});LV.uText='';LV.aText='';LV.uEl=null;LV.aEl=null;}
 function liveTool(fc){state('think','Working on it…');var calls=fc.functionCalls||[];Promise.all(calls.map(function(c){var req=(c.args&&c.args.request)||'';
@@ -153,9 +155,9 @@ function liveTool(fc){state('think','Working on it…');var calls=fc.functionCal
  })).then(function(rs){liveSend({toolResponse:{functionResponses:rs}});});}
 function liveMic(){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}}).then(function(stream){LV.mic=stream;LV.srcN=AC.createMediaStreamSource(stream);
  var proc=AC.createScriptProcessor(4096,1,1);LV.proc=proc;var mute=AC.createGain();mute.gain.value=0;
- proc.onaudioprocess=function(e){if(!LV.on)return;var pcm=down16(e.inputBuffer.getChannelData(0),AC.sampleRate);var msg={realtimeInput:{audio:{mimeType:'audio/pcm;rate=16000',data:b64FromI16(pcm)}}};if(LV.ready)liveSend(msg);else LV.queue.push(msg);};
+ proc.onaudioprocess=function(e){if(!LV.on)return;var pcm=down16(e.inputBuffer.getChannelData(0),AC.sampleRate);if(liveEcho())pcm=new Int16Array(pcm.length);var msg={realtimeInput:{audio:{mimeType:'audio/pcm;rate=16000',data:b64FromI16(pcm)}}};if(LV.ready)liveSend(msg);else LV.queue.push(msg);};
  LV.srcN.connect(proc);proc.connect(mute);mute.connect(AC.destination);});}
-function liveStart(){if(LV.on)return Promise.resolve(true);LV.on=true;LV.ready=false;LV.queue=[];state('think','Connecting…');
+function liveStart(){if(LV.on)return Promise.resolve(true);LV.on=true;LV.ready=false;LV.queue=[];LV.drop=false;LV.inTurn=false;state('think','Connecting…');
  var micP=liveMic().catch(function(){return 'nomic';});
  return liveSession().then(function(d){if(!d||!LV.on){return micP.then(function(){liveStop();return false;});}
   return new Promise(function(res){var ws=new WebSocket(LIVE_URL+encodeURIComponent(d.token));LV.ws=ws;var done=false;
@@ -164,11 +166,11 @@ function liveStart(){if(LV.on)return Promise.resolve(true);LV.on=true;LV.ready=f
      tools:[{functionDeclarations:[{name:'jarvis_action',description:'Get live business data (inbox, Gmail, Zoho, Instantly campaigns and replies, tasks, Facebook Page) or take an action for Aiden, including confirming or cancelling a pending action with yes or no.',parameters:{type:'OBJECT',properties:{request:{type:'STRING',description:'What Aiden wants, in plain words'}},required:['request']}}]}]}}));};
    ws.onmessage=function(ev){var p=typeof ev.data==='string'?Promise.resolve(ev.data):ev.data.text();p.then(function(txt){var m;try{m=JSON.parse(txt);}catch(e){return;}
      if(m.setupComplete){LV.ready=true;LV.queue.forEach(liveSend);LV.queue=[];micP.then(function(r){if(r==='nomic')state('','Microphone blocked. Type below, or allow the mic in Settings.');else state('listen','Listening… just talk');});if(!done){done=true;res(true);}return;}
-     var sc=m.serverContent;if(sc){if(sc.interrupted){liveStopPlayback();state('listen','Listening…');}
+     var sc=m.serverContent;if(sc){if(sc.interrupted){LV.drop=false;LV.inTurn=false;liveStopPlayback();state('listen','Listening…');}
       if(sc.inputTranscription&&sc.inputTranscription.text)liveBubble('u',sc.inputTranscription.text);
       if(sc.modelTurn&&sc.modelTurn.parts)sc.modelTurn.parts.forEach(function(pt){if(pt.inlineData&&pt.inlineData.data)livePlay(pt.inlineData.data);});
       if(sc.outputTranscription&&sc.outputTranscription.text)liveBubble('a',sc.outputTranscription.text);
-      if(sc.turnComplete)liveTurnEnd();}
+      if(sc.turnComplete){LV.drop=false;LV.inTurn=false;liveTurnEnd();}}
      if(m.toolCall)liveTool(m.toolCall);
      if(m.goAway){liveStop();setTimeout(function(){if($v('vo').classList.contains('on'))liveStart();},300);}});};
    ws.onclose=function(){var was=LV.on;liveStop();if(!done){done=true;res(false);}else if(was)state('','Voice session ended. Tap the orb to start again.');};
@@ -176,9 +178,9 @@ function liveStart(){if(LV.on)return Promise.resolve(true);LV.on=true;LV.ready=f
 function liveStop(){LV.on=false;LV.ready=false;try{LV.ws&&LV.ws.readyState<2&&LV.ws.close();}catch(e){}LV.ws=null;liveStopPlayback();try{LV.proc&&(LV.proc.onaudioprocess=null,LV.proc.disconnect());LV.srcN&&LV.srcN.disconnect();}catch(e){}LV.proc=null;LV.srcN=null;try{LV.mic&&LV.mic.getTracks().forEach(function(t){t.stop();});}catch(e){}LV.mic=null;if(LV.uText||LV.aText)liveTurnEnd();}
 function voiceGo(){unlockAudio();if(!AC){live=true;listen();return;}liveStart().then(function(ok){if(!ok&&$v('vo').classList.contains('on')){addMsg('a','Live voice is unavailable right now, using standard voice.');live=true;listen();}});}
 function openVoice(){$v('vo').classList.add('on');$v('fab').classList.remove('on');if(!hist.length){addMsg('a','Hey Aiden. What are we working on? You can ask me to break down a task, plan your day, or work through a problem.');}}
-$v('orb').onclick=function(){unlockAudio();if(LV.on){if(LV.playing.length){liveStopPlayback();state('listen','Listening… just talk');}return;}if(MR&&MR.state==='recording'){stopRec();return;}stopAudio();voiceGo();};
+$v('orb').onclick=function(){unlockAudio();if(LV.on){if(liveEcho()){LV.drop=!!LV.inTurn;LV.inTurn=false;liveStopPlayback();state('listen','Listening… just talk');}return;}if(MR&&MR.state==='recording'){stopRec();return;}stopAudio();voiceGo();};
 $v('vend').onclick=function(){liveStop();live=false;try{rec&&rec.abort();}catch(x){}try{if(MR&&MR.state!=='inactive'){MR.onstop=function(){};MR.stop();}MS&&MS.getTracks().forEach(function(t){t.stop();});}catch(x){}clearInterval(recTimer);stopAudio();$v('vo').classList.remove('on');idle();if(key())$v('fab').classList.add('on');};
-$v('vf').onsubmit=function(e){e.preventDefault();unlockAudio();var q=$v('vt').value.trim();$v('vt').value='';if(LV.on&&LV.ready&&q){liveBubble('u',q);liveSend({realtimeInput:{text:q}});return;}live=false;stopAudio();ask(q);};
+$v('vf').onsubmit=function(e){e.preventDefault();unlockAudio();var q=$v('vt').value.trim();$v('vt').value='';if(LV.on&&LV.ready&&q){liveBubble('u',q);LV.drop=false;liveSend({realtimeInput:{text:q}});return;}live=false;stopAudio();ask(q);};
 function talkNow(){unlockAudio();openVoice();voiceGo();}
 $v('fab').onclick=talkNow;
 document.addEventListener('keydown',function(e){if((e.metaKey||e.ctrlKey)&&(e.key==='j'||e.key==='J')){e.preventDefault();talkNow();}if(e.key==='Escape'&&$v('vo').classList.contains('on'))$v('vend').click();});
