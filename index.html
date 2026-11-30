@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <title>Jarvis</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#04080d">
+<meta name="theme-color" content="#0c0f0d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,38 +13,51 @@
 <link rel="icon" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
 <style>
-html,body{margin:0;height:100%;background:#04080d;color:#e8f1f8;font-family:"Times New Roman",Times,serif;overflow:hidden}
-#app{position:fixed;left:0;right:0;bottom:0;top:env(safe-area-inset-top);border:0;width:100%;height:calc(100% - env(safe-area-inset-top));background:#04080d}
+html,body{margin:0;height:100%;background:#0c0f0d;color:#eceee7;font-family:"Times New Roman",Times,serif;overflow:hidden}
+#app{position:fixed;left:0;right:0;bottom:0;top:env(safe-area-inset-top);border:0;width:100%;height:calc(100% - env(safe-area-inset-top));background:#0c0f0d}
 #lock{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:24px}
 #lock form{width:min(340px,100%);text-align:center}
-.mark{width:56px;height:56px;margin:0 auto 14px;border-radius:14px;background:linear-gradient(135deg,#e6f8ff,#7fd8f0);color:#04131c;display:grid;place-items:center;font-weight:800;font-size:28px}
-input{width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(140,200,230,.2);border-radius:10px;padding:12px;color:#e8f1f8;font:inherit;font-size:16px;margin:14px 0 10px}
-button{width:100%;background:#5ee08a;color:#04210f;border:0;border-radius:10px;padding:12px;font:inherit;font-weight:700;font-size:16px}
-p{color:#8aa0b2;font-size:14px;margin:0}
-#vo{position:fixed;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;background:radial-gradient(60% 45% at 50% 38%,rgba(56,214,245,.18),transparent 70%),#04080dF2;padding:calc(env(safe-area-inset-top) + 18px) 20px calc(env(safe-area-inset-bottom) + 18px);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.mark{width:56px;height:56px;margin:0 auto 14px;border-radius:14px;background:linear-gradient(135deg,#eef5ee,#a8dcbf);color:#0b1a12;display:grid;place-items:center;font-weight:800;font-size:28px}
+input{width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(190,225,205,.2);border-radius:10px;padding:12px;color:#eceee7;font:inherit;font-size:16px;margin:14px 0 10px}
+button{width:100%;background:#7fe3ab;color:#0b2015;border:0;border-radius:10px;padding:12px;font:inherit;font-weight:700;font-size:16px}
+p{color:#8d968f;font-size:14px;margin:0}
+#vo{position:fixed;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;background:radial-gradient(60% 45% at 50% 38%,rgba(96,170,128,.18),transparent 70%),#0c0f0dF2;padding:calc(env(safe-area-inset-top) + 18px) 20px calc(env(safe-area-inset-bottom) + 18px);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 #vo.on{display:flex}
-.vtop{width:100%;display:flex;justify-content:space-between;align-items:center;color:#8aa0b2;font-size:14px}
-#vsel{background:rgba(255,255,255,.08);color:#e8f1f8;border:1px solid rgba(140,200,230,.2);border-radius:10px;padding:8px 10px;font:inherit;font-size:14px;max-width:62vw}#vsel option{background:#0b1520}
-.vx{width:auto;background:rgba(255,255,255,.08);color:#e8f1f8;border:1px solid rgba(140,200,230,.2);padding:8px 14px;font-weight:600;font-size:14px}
-.orb{width:150px;height:150px;border-radius:50%;margin:5vh 0 18px;background:radial-gradient(circle at 35% 30%,#e6f8ff,#38d6f5 35%,#7c6cf6 75%,#1b1f4a);box-shadow:0 0 60px rgba(56,214,245,.45);transition:transform .3s;cursor:pointer;flex:none}
+.vtop{width:100%;display:flex;justify-content:space-between;align-items:center;color:#8d968f;font-size:14px}
+#vsel{background:rgba(255,255,255,.08);color:#eceee7;border:1px solid rgba(190,225,205,.2);border-radius:10px;padding:8px 10px;font:inherit;font-size:14px;max-width:62vw}#vsel option{background:#151a17}
+.vx{width:auto;background:rgba(255,255,255,.08);color:#eceee7;border:1px solid rgba(190,225,205,.2);padding:8px 14px;font-weight:600;font-size:14px}
+.orb{width:150px;height:150px;border-radius:50%;margin:5vh 0 18px;background:radial-gradient(circle at 35% 30%,#eef5ee,#8fd9b0 35%,#f0884f 75%,#1b2a22);box-shadow:0 0 60px rgba(96,170,128,.45);transition:transform .3s;cursor:pointer;flex:none}
 .orb.listen{animation:pulse 1.2s ease-in-out infinite}
 .orb.think{animation:spin 1.4s linear infinite;filter:saturate(.7)}
 .orb.speak{animation:talk .45s ease-in-out infinite alternate}
-@keyframes pulse{50%{transform:scale(1.08);box-shadow:0 0 90px rgba(56,214,245,.7)}}
+@keyframes pulse{50%{transform:scale(1.08);box-shadow:0 0 90px rgba(96,170,128,.7)}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes talk{to{transform:scale(1.05)}}
 #vst{font-size:17px;font-weight:700;margin-bottom:12px}
 #vlog{flex:1;width:min(640px,100%);overflow:auto;display:flex;flex-direction:column;gap:8px;padding:4px}
 .vm{padding:9px 12px;border-radius:12px;max-width:88%;font-size:15px;line-height:1.4;white-space:pre-wrap}
-.vm.u{align-self:flex-end;background:rgba(94,224,138,.16)}.vm.a{background:rgba(255,255,255,.07)}
+.vm.u{align-self:flex-end;background:rgba(127,227,171,.16)}.vm.a{background:rgba(255,255,255,.07)}
 .vin{display:flex;gap:8px;width:min(640px,100%);margin-top:10px}
 .vin input{margin:0;flex:1}.vin button{width:auto;padding:12px 16px}
-#fab{position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom) + 18px);width:60px;height:60px;border-radius:50%;padding:0;display:none;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#e6f8ff,#38d6f5 40%,#7c6cf6 85%);color:#04131c;box-shadow:0 6px 28px rgba(56,214,245,.55);z-index:15;cursor:pointer}
+#fab{position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom) + 18px);width:60px;height:60px;border-radius:50%;padding:0;display:none;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#eef5ee,#8fd9b0 40%,#f0884f 85%);color:#0b1a12;box-shadow:0 6px 28px rgba(96,170,128,.55);z-index:15;cursor:pointer}
 #fab.on{display:flex}@media(max-width:900px){#fab{width:64px;height:64px;bottom:calc(env(safe-area-inset-bottom) + 22px)}}#fab:active{transform:scale(.94)}
+/* friendly white orb */
+.orb,#fab{position:relative;background:radial-gradient(circle at 36% 30%,#fff 0,#fff 38%,#eef3ee 66%,#cdd9d0 100%)}
+.orb{box-shadow:0 0 55px rgba(255,255,255,.38),0 0 120px rgba(127,227,171,.22),inset 0 -10px 24px rgba(60,90,75,.16)}
+#fab{position:fixed;box-shadow:0 0 22px rgba(255,255,255,.45),0 8px 26px rgba(0,0,0,.45),inset 0 -5px 12px rgba(60,90,75,.18)}
+.orb::before,.orb::after,#fab::before,#fab::after{content:"";position:absolute;top:39%;width:9%;height:17%;border-radius:99px;background:#17221c;animation:blink 4.8s infinite;pointer-events:none}
+.orb::before,#fab::before{left:33%}.orb::after,#fab::after{right:33%}
+.orb.listen::before,.orb.listen::after{height:20%;top:37.5%}
+.orb.think{animation:bob 1.6s ease-in-out infinite;filter:none}
+.orb.think::before,.orb.think::after{animation:glance 1.6s ease-in-out infinite}
+.orb.speak::before,.orb.speak::after{height:6%;top:43%;animation:none}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes glance{0%,100%{transform:translate(-45%,-25%)}50%{transform:translate(45%,-25%)}}
 </style></head><body>
 <iframe id="app" title="Jarvis" allow="clipboard-write"></iframe>
 <div id="lock"><form id="f"><div class="mark">J</div><b>Jarvis</b><p>Enter your passcode once. It stays saved on this device.</p><input id="k" type="password" autocomplete="current-password" placeholder="Passcode" required><button>Unlock</button></form></div>
-<button id="fab" aria-label="Talk to Jarvis" title="Talk to Jarvis (Cmd+J)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg></button>
+<button id="fab" aria-label="Talk to Jarvis" title="Talk to Jarvis (Cmd+J)"></button>
 <div id="vo"><div class="vtop"><span>Jarvis voice</span><button class="vx" id="vend">End</button></div>
 <div class="orb" id="orb" title="Tap to talk"></div><div id="vst">Tap the orb and talk</div>
 <div id="vlog"></div>
@@ -117,6 +130,7 @@ var LV={ws:null,on:false,ready:false,pre:null,preT:0,mic:null,proc:null,srcN:nul
 var LIVE_URL='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=';
 function liveFetch(){return fetch(EXEC,{method:'POST',body:JSON.stringify({k:key(),fn:'apiLiveStart',args:[]})}).then(function(r){return r.json();}).then(function(j){return j.ok&&j.data&&j.data.token?j.data:null;}).catch(function(){return null;});}
 function livePrefetch(){if(!key())return;LV.preT=Date.now();LV.pre=liveFetch();}
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&!LV.on&&Date.now()-LV.preT>60000){try{livePrefetch();}catch(e){}}});
 function liveSession(){var p=(LV.pre&&Date.now()-LV.preT<90000)?LV.pre:liveFetch();LV.pre=null;return p;}
 function b64FromI16(i16){var u8=new Uint8Array(i16.buffer),s='',CH=0x8000;for(var i=0;i<u8.length;i+=CH)s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));return btoa(s);}
 function down16(f32,rate){var ratio=rate/16000,n=Math.floor(f32.length/ratio),out=new Int16Array(n);for(var i=0;i<n;i++){var st=Math.floor(i*ratio),en=Math.min(f32.length,Math.floor((i+1)*ratio)),sum=0,c=0;for(var j=st;j<en;j++){sum+=f32[j];c++;}var v=c?sum/c:0;v=Math.max(-1,Math.min(1,v));out[i]=v<0?v*32768:v*32767;}return out;}
@@ -138,8 +152,8 @@ function liveStart(){if(LV.on)return Promise.resolve(true);LV.on=true;LV.ready=f
  var micP=liveMic().catch(function(){return 'nomic';});
  return liveSession().then(function(d){if(!d||!LV.on){return micP.then(function(){liveStop();return false;});}
   return new Promise(function(res){var ws=new WebSocket(LIVE_URL+encodeURIComponent(d.token));LV.ws=ws;var done=false;
-   ws.onopen=function(){ws.send(JSON.stringify({setup:{model:d.model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:d.voice}}}},systemInstruction:{parts:[{text:d.system}]},
-     realtimeInputConfig:{automaticActivityDetection:{silenceDurationMs:1100,endOfSpeechSensitivity:'END_SENSITIVITY_LOW',prefixPaddingMs:300}},inputAudioTranscription:{},outputAudioTranscription:{},
+   ws.onopen=function(){ws.send(JSON.stringify({setup:{model:d.model,generationConfig:{responseModalities:['AUDIO'],thinkingConfig:/gemini-3/.test(d.model)?{thinkingLevel:'minimal'}:{thinkingBudget:0},speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:d.voice}}}},systemInstruction:{parts:[{text:d.system}]},
+     realtimeInputConfig:{automaticActivityDetection:{silenceDurationMs:800,prefixPaddingMs:200}},inputAudioTranscription:{},outputAudioTranscription:{},
      tools:[{functionDeclarations:[{name:'jarvis_action',description:'Get live business data (inbox, Gmail, Zoho, Instantly campaigns and replies, tasks, Facebook Page) or take an action for Aiden, including confirming or cancelling a pending action with yes or no.',parameters:{type:'OBJECT',properties:{request:{type:'STRING',description:'What Aiden wants, in plain words'}},required:['request']}}]}]}}));};
    ws.onmessage=function(ev){var p=typeof ev.data==='string'?Promise.resolve(ev.data):ev.data.text();p.then(function(txt){var m;try{m=JSON.parse(txt);}catch(e){return;}
      if(m.setupComplete){LV.ready=true;LV.queue.forEach(liveSend);LV.queue=[];micP.then(function(r){if(r==='nomic')state('','Microphone blocked. Type below, or allow the mic in Settings.');else state('listen','Listening… just talk');});if(!done){done=true;res(true);}return;}
