@@ -8,6 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Jarvis">
+<meta name="jv" content="3">
 <meta name="robots" content="noindex,nofollow">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
@@ -54,6 +55,12 @@ p{color:#8d968f;font-size:14px;margin:0}
 @keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
 @keyframes glance{0%,100%{transform:translate(-45%,-25%)}50%{transform:translate(45%,-25%)}}
+/* iPhone home-screen app: the viewport reports short by the status bar, so size to the real screen */
+@media (display-mode:standalone) and (max-width:900px) and (orientation:portrait){
+html,body{height:100vh}
+#app{bottom:auto;height:calc(100vh - env(safe-area-inset-top))}
+#vo,#lock{bottom:auto;height:100vh;box-sizing:border-box}
+}
 </style></head><body>
 <iframe id="app" title="Jarvis" allow="clipboard-write"></iframe>
 <div id="lock"><form id="f"><div class="mark">J</div><b>Jarvis</b><p>Enter your passcode once. It stays saved on this device.</p><input id="k" type="password" autocomplete="current-password" placeholder="Passcode" required><button>Unlock</button></form></div>
@@ -179,5 +186,8 @@ window.addEventListener('message',function(e){var d=e.data;if(d&&d.t==='jarvis-o
 if(e.data==='jarvis-locked'){try{localStorage.removeItem('jk');}catch(x){}document.getElementById('app').removeAttribute('src');document.getElementById('fab').classList.remove('on');document.getElementById('lock').style.display='flex';}});
 if(/voice/.test(location.hash)&&key()){setTimeout(openVoice,300);}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&key()&&!LV.on)livePrefetch();});
+/* pick up new versions even when the phone saved an old copy */
+function freshCheck(){if(LV.on||$v('vo').classList.contains('on'))return;fetch(location.pathname+'?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){var m=t.match(/name="jv" content="(\d+)"/),c=document.querySelector('meta[name=jv]').content;if(m&&+m[1]>+c&&sessionStorage.getItem('jvr')!==m[1]){sessionStorage.setItem('jvr',m[1]);location.replace(location.pathname+'?v='+m[1]);}}).catch(function(){});}
+setTimeout(freshCheck,1500);document.addEventListener('visibilitychange',function(){if(!document.hidden)freshCheck();});
 </script>
 </body></html>
